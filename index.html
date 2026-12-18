@@ -113,6 +113,8 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
 .drow{display:flex; gap:8px; align-items:center}
 .drow input{flex:1; min-width:0}
 .hint{font-size:.85rem; color:var(--muted); margin:0}
+a.rlink{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--accent); border-radius:10px; color:var(--accent); font-weight:600; text-decoration:none; align-self:flex-start; max-width:100%}
+a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 </style>
 </head>
 <body>
@@ -203,6 +205,10 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
         <div>
           <label class="small" for="rname">Naam van het recept</label>
           <input type="text" id="rname" maxlength="80" placeholder="Bijvoorbeeld Nasi goreng">
+        </div>
+        <div>
+          <label class="small" for="rurl">Link naar het recept of de video (niet verplicht)</label>
+          <input type="text" id="rurl" inputmode="url" autocapitalize="off" maxlength="500" placeholder="https://www.tiktok.com/... of https://youtu.be/...">
         </div>
         <div>
           <label class="small" for="rpaste">Ingrediënten, één per regel</label>
@@ -424,11 +430,26 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
 
   async function loadRecipes(){
     var r = await sb.from('recipes')
-      .select('id,name,created_at,recipe_ingredients(id,text,shop,position)')
+      .select('id,name,url,created_at,recipe_ingredients(id,text,shop,position)')
       .order('created_at', {ascending:false});
     if(r.error){ setNotice(explain(r.error), true); return; }
     recipes = r.data || [];
     renderRecipes();
+  }
+
+  // Alleen http(s)-links toestaan. Zonder voorvoegsel zetten we https:// ervoor.
+  function cleanUrl(raw){
+    var t = (raw || '').trim();
+    if(!t) return {url: null};
+    if(!/^https?:\/\//i.test(t)) t = 'https://' + t;
+    try{
+      var u = new URL(t);
+      if((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname.includes('.')) return {error: true};
+      return {url: u.href.slice(0, 500)};
+    }catch(e){ return {error: true}; }
+  }
+  function linkLabel(url){
+    try{ return new URL(url).hostname.replace(/^www\./, '').replace(/^m\./, ''); }catch(e){ return 'link'; }
   }
 
   function parseLines(text){
@@ -454,6 +475,12 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
 
       if(isOpen){
         var body = document.createElement('div'); body.className = 'rbody';
+        if(r.url){
+          var a = document.createElement('a'); a.className = 'rlink'; a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.appendChild(document.createTextNode('\u25B6 Open recept'));
+          var host = document.createElement('span'); host.textContent = '(' + linkLabel(r.url) + ')'; a.appendChild(host);
+          body.appendChild(a);
+        }
         var hint = document.createElement('p'); hint.className = 'hint';
         hint.textContent = 'Haal het vinkje weg bij wat je al in huis hebt. De rest zet je op de lijst.';
         body.appendChild(hint);
@@ -523,7 +550,7 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
   /* Nieuw recept */
   function openRecipeForm(){
     $('recipeform').hidden = false; $('newrecipe').hidden = true; $('rempty').hidden = true;
-    $('rname').value = ''; $('rpaste').value = ''; draft = null; $('draftrows').hidden = true; $('draftrows').replaceChildren();
+    $('rname').value = ''; $('rurl').value = ''; $('rpaste').value = ''; draft = null; $('draftrows').hidden = true; $('draftrows').replaceChildren();
     $('rpaste').hidden = false; $('rsplit').hidden = false;
     $('rname').focus();
   }
@@ -566,12 +593,14 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
     ev.preventDefault();
     var name = $('rname').value.trim();
     if(!name){ setNotice('Geef het recept een naam.', true); $('rname').focus(); return; }
+    var link = cleanUrl($('rurl').value);
+    if(link.error){ setNotice('Die link werkt niet. Plak het hele adres, bijvoorbeeld https://youtu.be/...', true); $('rurl').focus(); return; }
     var rows = draft
       ? draft.map(function(d){ return {text: (d.text || '').trim().slice(0, 200), shop: d.shop}; }).filter(function(d){ return d.text; })
       : parseLines($('rpaste').value).map(function(l){ return {text: l, shop: 'ah'}; });
     if(!rows.length){ setNotice('Voeg minstens één ingrediënt toe.', true); return; }
     $('rsave').disabled = true;
-    var rec = await sb.from('recipes').insert({name: name}).select('id').single();
+    var rec = await sb.from('recipes').insert({name: name, url: link.url}).select('id').single();
     if(rec.error){ $('rsave').disabled = false; setNotice(explain(rec.error), true); return; }
     var ing = await sb.from('recipe_ingredients').insert(rows.map(function(d, i){ return {recipe_id: rec.data.id, text: d.text, shop: d.shop, position: i}; }));
     if(ing.error){
