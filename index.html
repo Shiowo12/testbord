@@ -9,14 +9,14 @@
 :root{
   --bg:#f2f5f4; --surface:#ffffff; --fg:#17211f; --muted:#5b6b67; --line:#d5dedb;
   --accent:#1d6f63; --accent-fg:#ffffff; --done:#8a9a96; --warn:#9a5b00; --warn-bg:#fdf0d8;
-  --err:#a3262a; --err-bg:#fbe4e4;
+  --err:#a3262a; --err-bg:#fbe4e4; --ok:#1d6f63; --ok-bg:#dff1ec;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#101716; --surface:#18221f; --fg:#e6efec; --muted:#93a6a1; --line:#2b3a36;
     --accent:#4fc1ae; --accent-fg:#0b1412; --done:#6c7f7a; --warn:#f0c26a; --warn-bg:#3a2c10;
-    --err:#ff9b9e; --err-bg:#3a1618;
+    --err:#ff9b9e; --err-bg:#3a1618; --ok:#8fe0cf; --ok-bg:#12302a;
     color-scheme:dark;
   }
 }
@@ -27,20 +27,23 @@ body{
   padding:max(28px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left));
 }
 main{max-width:34rem; margin:0 auto}
-/* Elk scherm is een kolom met vaste ruimte tussen de onderdelen. */
 section{display:flex; flex-direction:column; gap:24px}
+.view{display:flex; flex-direction:column; gap:20px}
 h1{font-size:1.9rem; line-height:1.15; margin:0}
+h2{font-size:.82rem; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; font-weight:600}
 .sub{margin:6px 0 0; color:var(--muted); font-size:.92rem; overflow-wrap:anywhere}
 form{display:flex; flex-direction:column; gap:14px}
 .row{display:flex; gap:10px; align-items:stretch}
 .row > input{flex:1; min-width:0}
 .row > button{flex:none}
-label.small{display:block; margin-bottom:6px; font-size:.78rem; color:var(--muted); letter-spacing:.04em; text-transform:uppercase}
-input[type=text], input[type=email], input[type=password]{
+label.small, .lbl{display:block; margin-bottom:6px; font-size:.78rem; color:var(--muted); letter-spacing:.04em; text-transform:uppercase}
+input[type=text], input[type=email], input[type=password], textarea, select{
   font:inherit; color:var(--fg); background:var(--surface);
   border:1px solid var(--line); border-radius:10px; padding:0 14px; min-height:48px; width:100%;
 }
-input:focus-visible, button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+textarea{padding:12px 14px; min-height:140px; resize:vertical}
+select{width:auto; padding:0 10px}
+input:focus-visible, button:focus-visible, textarea:focus-visible, select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 button{
   font:inherit; font-weight:600; border:0; border-radius:10px; padding:0 20px; min-height:48px;
   background:var(--accent); color:var(--accent-fg); cursor:pointer; white-space:nowrap;
@@ -48,18 +51,45 @@ button{
 button[disabled]{opacity:.5; cursor:not-allowed}
 button.ghost{background:transparent; color:var(--muted); padding:0 12px; min-height:44px; font-weight:500}
 button.outline{background:transparent; color:var(--accent); border:1px solid var(--accent)}
+button.danger{background:var(--err-bg); color:var(--err)}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:14px}
+
+/* Tabs */
+.tabs{display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:5px}
+.tabs button{background:transparent; color:var(--muted); min-height:44px; padding:0 10px}
+.tabs button[aria-selected="true"]{background:var(--accent); color:var(--accent-fg)}
+
+/* Winkelkeuze */
+.seg{display:flex; gap:6px}
+.seg button{flex:1; min-height:40px; background:transparent; color:var(--muted); border:1px solid var(--line); font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-fg); border-color:var(--accent); font-weight:600}
+
+/* Lijst */
 ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px}
 li{display:flex; align-items:center; gap:14px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:6px 6px 6px 16px; min-height:64px}
-li input[type=checkbox]{
+input[type=checkbox]{
   appearance:none; -webkit-appearance:none; flex:none; margin:0;
   width:28px; height:28px; border-radius:8px; border:2px solid var(--muted); background:transparent; cursor:pointer;
   display:grid; place-content:center;
 }
-li input[type=checkbox]:checked{background:var(--accent); border-color:var(--accent)}
-li input[type=checkbox]:checked::after{content:""; width:7px; height:13px; border:solid var(--accent-fg); border-width:0 3px 3px 0; transform:rotate(45deg) translate(-1px,-1px)}
+input[type=checkbox]:checked{background:var(--accent); border-color:var(--accent)}
+input[type=checkbox]:checked::after{content:""; width:7px; height:13px; border:solid var(--accent-fg); border-width:0 3px 3px 0; transform:rotate(45deg) translate(-1px,-1px)}
 li .txt{flex:1; min-width:0; overflow-wrap:anywhere; font-size:1.05rem}
 li .by{display:flex; align-items:center; gap:6px; margin-top:3px; font-size:.8rem; color:var(--muted)}
+li.done .txt{color:var(--done); text-decoration:line-through}
+.group + .group{margin-top:4px}
+.empty{color:var(--muted); border:1px dashed var(--line); border-radius:12px; padding:22px 16px}
+.status{font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:8px}
+.dot{width:9px; height:9px; border-radius:50%; background:var(--done); flex:none}
+.status.live .dot{background:var(--accent)}
+.notice{background:var(--warn-bg); color:var(--warn); border-radius:10px; padding:12px 14px; font-size:.92rem}
+.notice.err{background:var(--err-bg); color:var(--err)}
+.notice.ok{background:var(--ok-bg); color:var(--ok)}
+.top{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
+.foot{display:flex; flex-direction:column; gap:6px; align-items:flex-start}
+[hidden]{display:none!important}
+
+/* Profiel */
 .avatar{width:36px; height:36px; border-radius:50%; display:grid; place-content:center; flex:none; background:var(--accent); color:#fff; font-weight:700; font-size:.95rem; line-height:1}
 .avatar.sm{width:18px; height:18px; font-size:.65rem}
 button.me{display:flex; align-items:center; gap:10px; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:0 16px 0 4px; min-height:44px; font-weight:600; max-width:60%}
@@ -68,16 +98,21 @@ button.me span.nm{overflow:hidden; text-overflow:ellipsis}
 button.swatch{width:36px; height:36px; min-height:36px; border-radius:50%; padding:0; border:3px solid transparent}
 button.swatch[aria-pressed="true"]{border-color:var(--fg)}
 .profile-actions{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap}
-li.done .txt{color:var(--done); text-decoration:line-through}
-.empty{color:var(--muted); border:1px dashed var(--line); border-radius:12px; padding:22px 16px}
-.status{font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:8px}
-.dot{width:9px; height:9px; border-radius:50%; background:var(--done); flex:none}
-.status.live .dot{background:var(--accent)}
-.notice{background:var(--warn-bg); color:var(--warn); border-radius:10px; padding:12px 14px; font-size:.92rem}
-.notice.err{background:var(--err-bg); color:var(--err)}
-.top{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
-.foot{display:flex; flex-direction:column; gap:6px; align-items:flex-start}
-[hidden]{display:none!important}
+
+/* Recepten */
+.recipe{padding:0; gap:0}
+button.rhead{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; background:transparent; color:var(--fg); text-align:left; padding:14px 16px; min-height:64px; border-radius:14px; white-space:normal}
+button.rhead .rn{font-size:1.05rem; overflow-wrap:anywhere}
+button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:none}
+.rbody{display:flex; flex-direction:column; gap:14px; padding:2px 16px 16px; border-top:1px solid var(--line); padding-top:14px}
+.pick{display:flex; align-items:center; gap:14px; min-height:44px}
+.pick label{flex:1; min-width:0; overflow-wrap:anywhere; cursor:pointer}
+.pick .tag{font-size:.75rem; color:var(--muted); flex:none}
+.pick .already{display:block; font-size:.78rem; color:var(--muted)}
+.ractions{display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between}
+.drow{display:flex; gap:8px; align-items:center}
+.drow input{flex:1; min-width:0}
+.hint{font-size:.85rem; color:var(--muted); margin:0}
 </style>
 </head>
 <body>
@@ -119,7 +154,7 @@ li.done .txt{color:var(--done); text-decoration:line-through}
         <input type="text" id="pname" maxlength="30" autocomplete="nickname">
       </div>
       <div>
-        <span class="small" style="display:block;margin-bottom:8px;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)">Kleur</span>
+        <span class="lbl">Kleur</span>
         <div class="swatches" id="swatches" role="group" aria-label="Kleur kiezen"></div>
       </div>
       <p class="sub" id="who-line" style="margin:0"></p>
@@ -131,20 +166,62 @@ li.done .txt{color:var(--done); text-decoration:line-through}
 
     <div id="notice" class="notice" hidden></div>
 
-    <form id="add" class="card" autocomplete="off">
-      <div class="row">
-        <input type="text" id="what" placeholder="Wat moet er op de lijst?" maxlength="200" aria-label="Nieuw item">
-        <button type="submit" id="addbtn">Toevoegen</button>
-      </div>
-    </form>
-
-    <ul id="list" aria-live="polite"></ul>
-    <div id="empty" class="empty" hidden>Nog niets op de lijst. Voeg hierboven het eerste item toe, bijvoorbeeld "melk bestellen".</div>
-
-    <div class="foot">
-      <button type="button" class="ghost" id="clear" hidden>Afgeronde items wissen</button>
-      <div id="status" class="status"><span class="dot"></span><span id="statustext">Verbinden…</span></div>
+    <div class="tabs" role="tablist" aria-label="Onderdelen">
+      <button type="button" role="tab" id="tab-list" aria-selected="true" aria-controls="view-list">Boodschappen</button>
+      <button type="button" role="tab" id="tab-recipes" aria-selected="false" aria-controls="view-recipes">Recepten</button>
     </div>
+
+    <!-- Boodschappen -->
+    <div id="view-list" class="view" role="tabpanel" aria-labelledby="tab-list">
+      <form id="add" class="card" autocomplete="off">
+        <div class="row">
+          <input type="text" id="what" placeholder="Wat moet er op de lijst?" maxlength="200" aria-label="Nieuw item">
+          <button type="submit" id="addbtn">Toevoegen</button>
+        </div>
+        <div>
+          <span class="lbl">Winkel</span>
+          <div class="seg" role="group" aria-label="Winkel kiezen">
+            <button type="button" id="shop-ah" aria-pressed="true">Albert Heijn</button>
+            <button type="button" id="shop-toko" aria-pressed="false">Toko</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="lists" aria-live="polite"></div>
+      <div id="empty" class="empty" hidden>Nog niets op de lijst. Voeg hierboven het eerste item toe, bijvoorbeeld "melk bestellen".</div>
+
+      <div class="foot">
+        <button type="button" class="ghost" id="clear" hidden>Afgeronde items wissen</button>
+      </div>
+    </div>
+
+    <!-- Recepten -->
+    <div id="view-recipes" class="view" role="tabpanel" aria-labelledby="tab-recipes" hidden>
+      <button type="button" id="newrecipe">Nieuw recept</button>
+
+      <form id="recipeform" class="card" autocomplete="off" hidden>
+        <div>
+          <label class="small" for="rname">Naam van het recept</label>
+          <input type="text" id="rname" maxlength="80" placeholder="Bijvoorbeeld Nasi goreng">
+        </div>
+        <div>
+          <label class="small" for="rpaste">Ingrediënten, één per regel</label>
+          <textarea id="rpaste" placeholder="400 g rijst&#10;3 eieren&#10;1 ui&#10;ketjap manis"></textarea>
+        </div>
+        <p class="hint">Plak de lijst met ingrediënten. Controleer ze en kies per ingrediënt of het bij Albert Heijn of de toko gehaald wordt. Zonder controle komt alles bij Albert Heijn.</p>
+        <div id="draftrows" class="view" style="gap:10px" hidden></div>
+        <div class="ractions">
+          <button type="button" class="outline" id="rsplit">Ingrediënten controleren</button>
+          <button type="submit" id="rsave">Recept opslaan</button>
+        </div>
+        <button type="button" class="ghost" id="rcancel" style="align-self:flex-start">Annuleren</button>
+      </form>
+
+      <div id="recipes" class="view" style="gap:12px"></div>
+      <div id="rempty" class="empty" hidden>Nog geen recepten. Kies "Nieuw recept" om je eerste toe te voegen.</div>
+    </div>
+
+    <div id="status" class="status"><span class="dot"></span><span id="statustext">Verbinden…</span></div>
   </section>
 
 </main>
@@ -158,14 +235,23 @@ li.done .txt{color:var(--done); text-decoration:line-through}
 
   var $ = function(id){ return document.getElementById(id); };
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  var channel = null, items = [], session = null, profiles = {};
+  var channel = null, items = [], session = null, profiles = {}, recipes = [];
   var COLORS = ['#1d6f63','#2f6fdb','#7a4fd1','#c23a7a','#c4601a','#5b6b67'];
+  var SHOPS = {ah: 'Albert Heijn', toko: 'Toko'};
+  var shopSel = 'ah', tab = 'list', openId = null, draft = null, pick = {}, armedDelete = null, armedTimer = null, noticeTimer = null;
 
   function show(which){ $('auth').hidden = which !== 'auth'; $('app').hidden = which !== 'app'; }
   function setStatus(text, live){ $('statustext').textContent = text; $('status').classList.toggle('live', !!live); }
-  function setNotice(text, isErr){ var n=$('notice'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('err', !!isErr); }
+  function setNotice(text, kind){
+    var n = $('notice'); n.hidden = !text; n.textContent = text || '';
+    n.classList.toggle('err', kind === true || kind === 'err'); n.classList.toggle('ok', kind === 'ok');
+    clearTimeout(noticeTimer);
+    if(text && kind === 'ok'){ noticeTimer = setTimeout(function(){ n.hidden = true; }, 5000); }
+  }
   function setAuthNotice(text, isErr){ var n=$('authnotice'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('err', !!isErr); }
+  function debounce(fn, ms){ var t; return function(){ clearTimeout(t); t = setTimeout(fn, ms); }; }
 
+  /* ---------- Profiel ---------- */
   function initial(name){ var t = (name || '').trim(); return t ? t.charAt(0).toUpperCase() : '?'; }
   function makeAvatar(name, color, small){
     var a = document.createElement('span'); a.className = 'avatar' + (small ? ' sm' : '');
@@ -173,7 +259,6 @@ li.done .txt{color:var(--done); text-decoration:line-through}
     return a;
   }
   function myProfile(){ return session && session.user ? profiles[session.user.id] : null; }
-
   async function loadProfiles(){
     var r = await sb.from('profiles').select('id,display_name,color');
     if(r.error) return;
@@ -194,107 +279,6 @@ li.done .txt{color:var(--done); text-decoration:line-through}
     var av = $('meavatar'); av.textContent = initial(p && p.display_name); av.style.background = (p && p.color) || '#5b6b67';
     $('mename').textContent = (p && p.display_name) || 'Profiel';
   }
-
-  function render(){
-    var frag = document.createDocumentFragment();
-    items.forEach(function(it){
-      var li = document.createElement('li'); if(it.done) li.className = 'done';
-      var cb = document.createElement('input'); cb.type='checkbox'; cb.checked = !!it.done;
-      cb.setAttribute('aria-label', 'Afvinken: ' + it.text);
-      cb.addEventListener('change', function(){ toggle(it, cb.checked); });
-      var box = document.createElement('div'); box.className = 'txt';
-      box.appendChild(document.createTextNode(it.text));
-      var owner = it.user_id ? profiles[it.user_id] : null;
-      var ownerName = owner ? owner.display_name : (it.added_by || '');
-      if(ownerName){
-        var by = document.createElement('span'); by.className = 'by';
-        by.appendChild(makeAvatar(ownerName, owner ? owner.color : null, true));
-        by.appendChild(document.createTextNode(ownerName));
-        box.appendChild(by);
-      }
-      var del = document.createElement('button'); del.type='button'; del.className='ghost'; del.textContent='Wis';
-      del.setAttribute('aria-label', 'Wis: ' + it.text);
-      del.addEventListener('click', function(){ remove(it); });
-      li.appendChild(cb); li.appendChild(box); li.appendChild(del); frag.appendChild(li);
-    });
-    $('list').replaceChildren(frag);
-    $('empty').hidden = items.length > 0;
-    $('clear').hidden = !items.some(function(i){ return i.done; });
-  }
-
-  function explain(error){
-    if(!error) return '';
-    if(error.code === '42501' || /row-level security/i.test(error.message || '')){
-      return 'Dit account staat nog niet op de lijst met toegestane gebruikers. Vraag degene die het bord beheert om je toe te voegen.';
-    }
-    return 'Er ging iets mis: ' + (error.message || 'onbekende fout') + '. Probeer het opnieuw.';
-  }
-
-  async function load(){
-    var res = await sb.from('items').select('id,text,done,added_by,user_id,created_at').order('created_at', {ascending:false});
-    if(res.error){ setStatus('Laden lukte niet.', false); setNotice(explain(res.error), true); return; }
-    items = res.data || [];
-    setNotice('');
-    render();
-  }
-
-  async function toggle(it, val){
-    var r = await sb.from('items').update({done: val}).eq('id', it.id);
-    if(r.error){ setNotice(explain(r.error), true); load(); }
-  }
-  async function remove(it){
-    var r = await sb.from('items').delete().eq('id', it.id);
-    if(r.error){ setNotice(explain(r.error), true); }
-  }
-
-  $('add').addEventListener('submit', async function(ev){
-    ev.preventDefault();
-    var text = $('what').value.trim(); if(!text) return;
-    $('addbtn').disabled = true;
-    var r = await sb.from('items').insert({text: text});
-    $('addbtn').disabled = false;
-    if(r.error){ setNotice(explain(r.error), true); return; }
-    $('what').value = ''; $('what').focus();
-    setNotice('');
-  });
-
-  $('clear').addEventListener('click', async function(){
-    var ids = items.filter(function(i){ return i.done; }).map(function(i){ return i.id; });
-    if(!ids.length) return;
-    var r = await sb.from('items').delete().in('id', ids);
-    if(r.error) setNotice(explain(r.error), true);
-  });
-
-  function subscribe(){
-    if(channel) return;
-    channel = sb.channel('items-live')
-      .on('postgres_changes', {event:'*', schema:'public', table:'items'}, function(){ load(); })
-      .on('postgres_changes', {event:'*', schema:'public', table:'profiles'}, function(){ loadProfiles().then(function(){ renderMe(); render(); }); })
-      .subscribe(function(status){
-        if(status === 'SUBSCRIBED') setStatus('Gesynchroniseerd. Wijzigingen van de ander verschijnen vanzelf.', true);
-        else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setStatus('De live verbinding is weggevallen. Ververs de pagina als iets niet klopt.', false);
-      });
-  }
-  function unsubscribe(){ if(channel){ sb.removeChannel(channel); channel = null; } }
-
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden && session) load(); });
-
-  async function enter(s){
-    session = s;
-    $('who-line').textContent = 'Ingelogd als ' + (s.user && s.user.email ? s.user.email : '');
-    show('app');
-    setStatus('Verbinden…', false);
-    await loadProfiles();
-    await ensureProfile();
-    renderMe();
-    await load();
-    subscribe();
-  }
-  function leave(){
-    session = null; items = []; profiles = {}; unsubscribe(); render(); closeProfile(); show('auth');
-  }
-
-  // Profiel: naam en kleur aanpassen
   var pickedColor = COLORS[0];
   function buildSwatches(){
     var box = $('swatches'); box.replaceChildren();
@@ -327,6 +311,315 @@ li.done .txt{color:var(--done); text-decoration:line-through}
     renderMe(); render(); closeProfile();
   });
 
+  function explain(error){
+    if(!error) return '';
+    if(error.code === '42501' || /row-level security/i.test(error.message || '')){
+      return 'Dit account staat nog niet op de lijst met toegestane gebruikers. Vraag degene die het bord beheert om je toe te voegen.';
+    }
+    return 'Er ging iets mis: ' + (error.message || 'onbekende fout') + '. Probeer het opnieuw.';
+  }
+
+  /* ---------- Tabs ---------- */
+  function setTab(name){
+    tab = name;
+    $('tab-list').setAttribute('aria-selected', name === 'list' ? 'true' : 'false');
+    $('tab-recipes').setAttribute('aria-selected', name === 'recipes' ? 'true' : 'false');
+    $('view-list').hidden = name !== 'list';
+    $('view-recipes').hidden = name !== 'recipes';
+  }
+  $('tab-list').addEventListener('click', function(){ setTab('list'); });
+  $('tab-recipes').addEventListener('click', function(){ setTab('recipes'); });
+
+  /* ---------- Boodschappenlijst ---------- */
+  function setShop(s){
+    shopSel = s;
+    $('shop-ah').setAttribute('aria-pressed', s === 'ah' ? 'true' : 'false');
+    $('shop-toko').setAttribute('aria-pressed', s === 'toko' ? 'true' : 'false');
+  }
+  $('shop-ah').addEventListener('click', function(){ setShop('ah'); });
+  $('shop-toko').addEventListener('click', function(){ setShop('toko'); });
+
+  function itemRow(it){
+    var li = document.createElement('li'); if(it.done) li.className = 'done';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.done;
+    cb.setAttribute('aria-label', 'Afvinken: ' + it.text);
+    cb.addEventListener('change', function(){ toggle(it, cb.checked); });
+    var box = document.createElement('div'); box.className = 'txt';
+    box.appendChild(document.createTextNode(it.text));
+    var owner = it.user_id ? profiles[it.user_id] : null;
+    var ownerName = owner ? owner.display_name : (it.added_by || '');
+    if(ownerName){
+      var by = document.createElement('span'); by.className = 'by';
+      by.appendChild(makeAvatar(ownerName, owner ? owner.color : null, true));
+      by.appendChild(document.createTextNode(ownerName));
+      box.appendChild(by);
+    }
+    var del = document.createElement('button'); del.type = 'button'; del.className = 'ghost'; del.textContent = 'Wis';
+    del.setAttribute('aria-label', 'Wis: ' + it.text);
+    del.addEventListener('click', function(){ remove(it); });
+    li.appendChild(cb); li.appendChild(box); li.appendChild(del);
+    return li;
+  }
+
+  function renderItems(){
+    var box = $('lists'); box.replaceChildren();
+    ['ah', 'toko'].forEach(function(shop){
+      var list = items.filter(function(i){ return (i.shop || 'ah') === shop; });
+      if(!list.length) return;
+      var sec = document.createElement('div'); sec.className = 'group';
+      var h = document.createElement('h2'); h.textContent = SHOPS[shop] + ' (' + list.length + ')'; sec.appendChild(h);
+      var ul = document.createElement('ul');
+      list.forEach(function(it){ ul.appendChild(itemRow(it)); });
+      sec.appendChild(ul); box.appendChild(sec);
+    });
+    $('empty').hidden = items.length > 0;
+    $('clear').hidden = !items.some(function(i){ return i.done; });
+  }
+
+  function render(){ renderItems(); renderRecipes(); }
+
+  async function load(){
+    var res = await sb.from('items').select('id,text,done,added_by,user_id,shop,created_at').order('created_at', {ascending:false});
+    if(res.error){ setStatus('Laden lukte niet.', false); setNotice(explain(res.error), true); return; }
+    items = res.data || [];
+    render();
+  }
+
+  async function toggle(it, val){
+    var r = await sb.from('items').update({done: val}).eq('id', it.id);
+    if(r.error){ setNotice(explain(r.error), true); load(); }
+  }
+  async function remove(it){
+    var r = await sb.from('items').delete().eq('id', it.id);
+    if(r.error){ setNotice(explain(r.error), true); }
+  }
+
+  $('add').addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    var text = $('what').value.trim(); if(!text) return;
+    $('addbtn').disabled = true;
+    var r = await sb.from('items').insert({text: text, shop: shopSel});
+    $('addbtn').disabled = false;
+    if(r.error){ setNotice(explain(r.error), true); return; }
+    $('what').value = ''; $('what').focus();
+    setNotice('');
+  });
+
+  $('clear').addEventListener('click', async function(){
+    var ids = items.filter(function(i){ return i.done; }).map(function(i){ return i.id; });
+    if(!ids.length) return;
+    var r = await sb.from('items').delete().in('id', ids);
+    if(r.error) setNotice(explain(r.error), true);
+  });
+
+  /* ---------- Recepten ---------- */
+  function norm(t){ return (t || '').trim().toLowerCase(); }
+  function onList(text, shop){
+    var t = norm(text);
+    return items.some(function(i){ return !i.done && (i.shop || 'ah') === shop && norm(i.text) === t; });
+  }
+  function sortedIngredients(r){
+    return (r.recipe_ingredients || []).slice().sort(function(a, b){ return (a.position || 0) - (b.position || 0); });
+  }
+
+  async function loadRecipes(){
+    var r = await sb.from('recipes')
+      .select('id,name,created_at,recipe_ingredients(id,text,shop,position)')
+      .order('created_at', {ascending:false});
+    if(r.error){ setNotice(explain(r.error), true); return; }
+    recipes = r.data || [];
+    renderRecipes();
+  }
+
+  function parseLines(text){
+    return (text || '').split(/\r?\n/).map(function(l){
+      return l.trim().replace(/^[-\u2013\u2014\u2022*\u00b7]+\s*/, '').replace(/^\d+[.)]\s+/, '').trim();
+    }).filter(function(l){ return l.length > 0; }).slice(0, 60).map(function(l){ return l.slice(0, 200); });
+  }
+
+  function renderRecipes(){
+    var box = $('recipes'); box.replaceChildren();
+    $('rempty').hidden = recipes.length > 0 || !$('recipeform').hidden;
+    recipes.forEach(function(r){
+      var ings = sortedIngredients(r);
+      var card = document.createElement('div'); card.className = 'card recipe';
+      var isOpen = r.id === openId;
+      var head = document.createElement('button'); head.type = 'button'; head.className = 'rhead';
+      head.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      var rn = document.createElement('span'); rn.className = 'rn'; rn.textContent = r.name;
+      var rc = document.createElement('span'); rc.className = 'rc'; rc.textContent = ings.length + ' ingrediënten ' + (isOpen ? '\u25B2' : '\u25BC');
+      head.appendChild(rn); head.appendChild(rc);
+      head.addEventListener('click', function(){ openId = isOpen ? null : r.id; renderRecipes(); });
+      card.appendChild(head);
+
+      if(isOpen){
+        var body = document.createElement('div'); body.className = 'rbody';
+        var hint = document.createElement('p'); hint.className = 'hint';
+        hint.textContent = 'Haal het vinkje weg bij wat je al in huis hebt. De rest zet je op de lijst.';
+        body.appendChild(hint);
+
+        ings.forEach(function(ing){
+          var already = onList(ing.text, ing.shop);
+          if(pick[ing.id] === undefined) pick[ing.id] = !already;
+          var row = document.createElement('div'); row.className = 'pick';
+          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'pk-' + ing.id; cb.checked = !!pick[ing.id];
+          cb.addEventListener('change', function(){ pick[ing.id] = cb.checked; updateAddButton(r, btn); });
+          var lab = document.createElement('label'); lab.setAttribute('for', cb.id); lab.appendChild(document.createTextNode(ing.text));
+          if(already){ var al = document.createElement('span'); al.className = 'already'; al.textContent = 'Staat al op de lijst'; lab.appendChild(al); }
+          var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = SHOPS[ing.shop] || '';
+          row.appendChild(cb); row.appendChild(lab); row.appendChild(tag);
+          body.appendChild(row);
+        });
+
+        var actions = document.createElement('div'); actions.className = 'ractions';
+        var btn = document.createElement('button'); btn.type = 'button';
+        btn.addEventListener('click', function(){ addToList(r, btn); });
+        var del = document.createElement('button'); del.type = 'button'; del.className = armedDelete === r.id ? 'danger' : 'ghost';
+        del.textContent = armedDelete === r.id ? 'Zeker weten? Tik nogmaals' : 'Recept verwijderen';
+        del.addEventListener('click', function(){ deleteRecipe(r); });
+        actions.appendChild(btn); actions.appendChild(del);
+        body.appendChild(actions);
+        card.appendChild(body);
+        updateAddButton(r, btn);
+      }
+      box.appendChild(card);
+    });
+  }
+
+  function selectedIngredients(r){
+    return sortedIngredients(r).filter(function(ing){ return pick[ing.id]; });
+  }
+  function updateAddButton(r, btn){
+    var n = selectedIngredients(r).length;
+    btn.disabled = n === 0;
+    btn.textContent = n === 0 ? 'Niets geselecteerd' : 'Zet ' + n + (n === 1 ? ' item' : ' items') + ' op de lijst';
+  }
+
+  async function addToList(r, btn){
+    var sel = selectedIngredients(r);
+    if(!sel.length) return;
+    btn.disabled = true;
+    var rows = sel.map(function(ing){ return {text: ing.text, shop: ing.shop || 'ah'}; });
+    var res = await sb.from('items').insert(rows);
+    if(res.error){ setNotice(explain(res.error), true); updateAddButton(r, btn); return; }
+    sel.forEach(function(ing){ delete pick[ing.id]; });
+    setNotice(sel.length + (sel.length === 1 ? ' item' : ' items') + ' op de boodschappenlijst gezet.', 'ok');
+    await load();
+  }
+
+  async function deleteRecipe(r){
+    if(armedDelete !== r.id){
+      armedDelete = r.id; clearTimeout(armedTimer);
+      armedTimer = setTimeout(function(){ armedDelete = null; renderRecipes(); }, 4000);
+      renderRecipes(); return;
+    }
+    clearTimeout(armedTimer); armedDelete = null;
+    var res = await sb.from('recipes').delete().eq('id', r.id);
+    if(res.error){ setNotice(explain(res.error), true); renderRecipes(); return; }
+    if(openId === r.id) openId = null;
+    await loadRecipes();
+  }
+
+  /* Nieuw recept */
+  function openRecipeForm(){
+    $('recipeform').hidden = false; $('newrecipe').hidden = true; $('rempty').hidden = true;
+    $('rname').value = ''; $('rpaste').value = ''; draft = null; $('draftrows').hidden = true; $('draftrows').replaceChildren();
+    $('rpaste').hidden = false; $('rsplit').hidden = false;
+    $('rname').focus();
+  }
+  function closeRecipeForm(){
+    $('recipeform').hidden = true; $('newrecipe').hidden = false; draft = null;
+    $('rempty').hidden = recipes.length > 0;
+  }
+  $('newrecipe').addEventListener('click', openRecipeForm);
+  $('rcancel').addEventListener('click', closeRecipeForm);
+
+  function renderDraft(){
+    var box = $('draftrows'); box.replaceChildren();
+    draft.forEach(function(row, idx){
+      var d = document.createElement('div'); d.className = 'drow';
+      var inp = document.createElement('input'); inp.type = 'text'; inp.value = row.text; inp.maxLength = 200;
+      inp.setAttribute('aria-label', 'Ingrediënt ' + (idx + 1));
+      inp.addEventListener('input', function(){ row.text = inp.value; });
+      var sel = document.createElement('select'); sel.setAttribute('aria-label', 'Winkel voor ' + (row.text || 'ingrediënt'));
+      Object.keys(SHOPS).forEach(function(k){
+        var o = document.createElement('option'); o.value = k; o.textContent = SHOPS[k]; if(row.shop === k) o.selected = true; sel.appendChild(o);
+      });
+      sel.addEventListener('change', function(){ row.shop = sel.value; });
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'ghost'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Verwijder ' + (row.text || 'ingrediënt'));
+      x.addEventListener('click', function(){ draft.splice(idx, 1); renderDraft(); });
+      d.appendChild(inp); d.appendChild(sel); d.appendChild(x);
+      box.appendChild(d);
+    });
+    box.hidden = draft.length === 0;
+  }
+  $('rsplit').addEventListener('click', function(){
+    var lines = parseLines($('rpaste').value);
+    if(!lines.length){ setNotice('Plak eerst de ingrediënten, één per regel.', true); return; }
+    setNotice('');
+    draft = lines.map(function(l){ return {text: l, shop: 'ah'}; });
+    $('rpaste').hidden = true; $('rsplit').hidden = true;
+    renderDraft();
+  });
+
+  $('recipeform').addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    var name = $('rname').value.trim();
+    if(!name){ setNotice('Geef het recept een naam.', true); $('rname').focus(); return; }
+    var rows = draft
+      ? draft.map(function(d){ return {text: (d.text || '').trim().slice(0, 200), shop: d.shop}; }).filter(function(d){ return d.text; })
+      : parseLines($('rpaste').value).map(function(l){ return {text: l, shop: 'ah'}; });
+    if(!rows.length){ setNotice('Voeg minstens één ingrediënt toe.', true); return; }
+    $('rsave').disabled = true;
+    var rec = await sb.from('recipes').insert({name: name}).select('id').single();
+    if(rec.error){ $('rsave').disabled = false; setNotice(explain(rec.error), true); return; }
+    var ing = await sb.from('recipe_ingredients').insert(rows.map(function(d, i){ return {recipe_id: rec.data.id, text: d.text, shop: d.shop, position: i}; }));
+    if(ing.error){
+      await sb.from('recipes').delete().eq('id', rec.data.id);
+      $('rsave').disabled = false; setNotice(explain(ing.error), true); return;
+    }
+    $('rsave').disabled = false;
+    setNotice('Recept opgeslagen.', 'ok');
+    openId = rec.data.id; closeRecipeForm();
+    await loadRecipes();
+  });
+
+  /* ---------- Live synchronisatie ---------- */
+  var reloadRecipes = debounce(function(){ loadRecipes(); }, 400);
+  function subscribe(){
+    if(channel) return;
+    channel = sb.channel('huishoudbord-live')
+      .on('postgres_changes', {event:'*', schema:'public', table:'items'}, function(){ load(); })
+      .on('postgres_changes', {event:'*', schema:'public', table:'recipes'}, reloadRecipes)
+      .on('postgres_changes', {event:'*', schema:'public', table:'recipe_ingredients'}, reloadRecipes)
+      .on('postgres_changes', {event:'*', schema:'public', table:'profiles'}, function(){ loadProfiles().then(function(){ renderMe(); render(); }); })
+      .subscribe(function(status){
+        if(status === 'SUBSCRIBED') setStatus('Gesynchroniseerd. Wijzigingen van de ander verschijnen vanzelf.', true);
+        else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setStatus('De live verbinding is weggevallen. Ververs de pagina als iets niet klopt.', false);
+      });
+  }
+  function unsubscribe(){ if(channel){ sb.removeChannel(channel); channel = null; } }
+
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && session){ load(); loadRecipes(); } });
+
+  async function enter(s){
+    session = s;
+    $('who-line').textContent = 'Ingelogd als ' + (s.user && s.user.email ? s.user.email : '');
+    show('app');
+    setStatus('Verbinden…', false);
+    await loadProfiles();
+    await ensureProfile();
+    renderMe();
+    await load();
+    await loadRecipes();
+    subscribe();
+  }
+  function leave(){
+    session = null; items = []; recipes = []; profiles = {}; pick = {}; openId = null;
+    unsubscribe(); render(); closeProfile(); closeRecipeForm(); setTab('list'); show('auth');
+  }
+
+  /* ---------- Inloggen ---------- */
   $('authform').addEventListener('submit', async function(ev){
     ev.preventDefault();
     setAuthNotice('');
