@@ -59,7 +59,15 @@ li input[type=checkbox]{
 li input[type=checkbox]:checked{background:var(--accent); border-color:var(--accent)}
 li input[type=checkbox]:checked::after{content:""; width:7px; height:13px; border:solid var(--accent-fg); border-width:0 3px 3px 0; transform:rotate(45deg) translate(-1px,-1px)}
 li .txt{flex:1; min-width:0; overflow-wrap:anywhere; font-size:1.05rem}
-li .by{display:block; margin-top:2px; font-size:.8rem; color:var(--muted)}
+li .by{display:flex; align-items:center; gap:6px; margin-top:3px; font-size:.8rem; color:var(--muted)}
+.avatar{width:36px; height:36px; border-radius:50%; display:grid; place-content:center; flex:none; background:var(--accent); color:#fff; font-weight:700; font-size:.95rem; line-height:1}
+.avatar.sm{width:18px; height:18px; font-size:.65rem}
+button.me{display:flex; align-items:center; gap:10px; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:0 16px 0 4px; min-height:44px; font-weight:600; max-width:60%}
+button.me span.nm{overflow:hidden; text-overflow:ellipsis}
+.swatches{display:flex; gap:12px; flex-wrap:wrap}
+button.swatch{width:36px; height:36px; min-height:36px; border-radius:50%; padding:0; border:3px solid transparent}
+button.swatch[aria-pressed="true"]{border-color:var(--fg)}
+.profile-actions{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap}
 li.done .txt{color:var(--done); text-decoration:line-through}
 .empty{color:var(--muted); border:1px dashed var(--line); border-radius:12px; padding:22px 16px}
 .status{font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:8px}
@@ -99,11 +107,26 @@ li.done .txt{color:var(--done); text-decoration:line-through}
 
   <section id="app" hidden>
     <div class="top">
+      <h1>Huishoudbord</h1>
+      <button type="button" class="me" id="mebtn" aria-expanded="false" aria-controls="profile">
+        <span class="avatar" id="meavatar">?</span><span class="nm" id="mename">Profiel</span>
+      </button>
+    </div>
+
+    <div id="profile" class="card" hidden>
       <div>
-        <h1>Huishoudbord</h1>
-        <p class="sub" id="who-line"></p>
+        <label class="small" for="pname">Jouw naam</label>
+        <input type="text" id="pname" maxlength="30" autocomplete="nickname">
       </div>
-      <button type="button" class="ghost" id="logout">Uitloggen</button>
+      <div>
+        <span class="small" style="display:block;margin-bottom:8px;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)">Kleur</span>
+        <div class="swatches" id="swatches" role="group" aria-label="Kleur kiezen"></div>
+      </div>
+      <p class="sub" id="who-line" style="margin:0"></p>
+      <div class="profile-actions">
+        <button type="button" id="psave">Opslaan</button>
+        <button type="button" class="ghost" id="logout">Uitloggen</button>
+      </div>
     </div>
 
     <div id="notice" class="notice" hidden></div>
@@ -112,10 +135,6 @@ li.done .txt{color:var(--done); text-decoration:line-through}
       <div class="row">
         <input type="text" id="what" placeholder="Wat moet er op de lijst?" maxlength="200" aria-label="Nieuw item">
         <button type="submit" id="addbtn">Toevoegen</button>
-      </div>
-      <div>
-        <label class="small" for="name">Toegevoegd als</label>
-        <input type="text" id="name" placeholder="Jouw naam" maxlength="30">
       </div>
     </form>
 
@@ -139,15 +158,42 @@ li.done .txt{color:var(--done); text-decoration:line-through}
 
   var $ = function(id){ return document.getElementById(id); };
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  var channel = null, items = [], session = null;
+  var channel = null, items = [], session = null, profiles = {};
+  var COLORS = ['#1d6f63','#2f6fdb','#7a4fd1','#c23a7a','#c4601a','#5b6b67'];
 
   function show(which){ $('auth').hidden = which !== 'auth'; $('app').hidden = which !== 'app'; }
   function setStatus(text, live){ $('statustext').textContent = text; $('status').classList.toggle('live', !!live); }
   function setNotice(text, isErr){ var n=$('notice'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('err', !!isErr); }
   function setAuthNotice(text, isErr){ var n=$('authnotice'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('err', !!isErr); }
 
-  try{ var saved = localStorage.getItem('huishoudbord-naam'); if(saved) $('name').value = saved; }catch(e){}
-  $('name').addEventListener('input', function(){ try{ localStorage.setItem('huishoudbord-naam', $('name').value.trim()); }catch(e){} });
+  function initial(name){ var t = (name || '').trim(); return t ? t.charAt(0).toUpperCase() : '?'; }
+  function makeAvatar(name, color, small){
+    var a = document.createElement('span'); a.className = 'avatar' + (small ? ' sm' : '');
+    a.textContent = initial(name); a.style.background = color || '#5b6b67'; a.setAttribute('aria-hidden', 'true');
+    return a;
+  }
+  function myProfile(){ return session && session.user ? profiles[session.user.id] : null; }
+
+  async function loadProfiles(){
+    var r = await sb.from('profiles').select('id,display_name,color');
+    if(r.error) return;
+    var map = {}; (r.data || []).forEach(function(p){ map[p.id] = p; });
+    profiles = map;
+  }
+  async function ensureProfile(){
+    if(!session || !session.user || myProfile()) return;
+    var email = session.user.email || '';
+    var base = email.split('@')[0].replace(/[^A-Za-z0-9]+/g, ' ').trim() || 'Ik';
+    var name = (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 30);
+    var color = COLORS[Math.floor(Math.random() * COLORS.length)];
+    var r = await sb.from('profiles').insert({id: session.user.id, display_name: name, color: color});
+    if(!r.error) profiles[session.user.id] = {id: session.user.id, display_name: name, color: color};
+  }
+  function renderMe(){
+    var p = myProfile();
+    var av = $('meavatar'); av.textContent = initial(p && p.display_name); av.style.background = (p && p.color) || '#5b6b67';
+    $('mename').textContent = (p && p.display_name) || 'Profiel';
+  }
 
   function render(){
     var frag = document.createDocumentFragment();
@@ -158,7 +204,14 @@ li.done .txt{color:var(--done); text-decoration:line-through}
       cb.addEventListener('change', function(){ toggle(it, cb.checked); });
       var box = document.createElement('div'); box.className = 'txt';
       box.appendChild(document.createTextNode(it.text));
-      if(it.added_by){ var by=document.createElement('span'); by.className='by'; by.textContent='Toegevoegd door ' + it.added_by; box.appendChild(by); }
+      var owner = it.user_id ? profiles[it.user_id] : null;
+      var ownerName = owner ? owner.display_name : (it.added_by || '');
+      if(ownerName){
+        var by = document.createElement('span'); by.className = 'by';
+        by.appendChild(makeAvatar(ownerName, owner ? owner.color : null, true));
+        by.appendChild(document.createTextNode(ownerName));
+        box.appendChild(by);
+      }
       var del = document.createElement('button'); del.type='button'; del.className='ghost'; del.textContent='Wis';
       del.setAttribute('aria-label', 'Wis: ' + it.text);
       del.addEventListener('click', function(){ remove(it); });
@@ -178,7 +231,7 @@ li.done .txt{color:var(--done); text-decoration:line-through}
   }
 
   async function load(){
-    var res = await sb.from('items').select('id,text,done,added_by,created_at').order('created_at', {ascending:false});
+    var res = await sb.from('items').select('id,text,done,added_by,user_id,created_at').order('created_at', {ascending:false});
     if(res.error){ setStatus('Laden lukte niet.', false); setNotice(explain(res.error), true); return; }
     items = res.data || [];
     setNotice('');
@@ -197,9 +250,8 @@ li.done .txt{color:var(--done); text-decoration:line-through}
   $('add').addEventListener('submit', async function(ev){
     ev.preventDefault();
     var text = $('what').value.trim(); if(!text) return;
-    var name = $('name').value.trim();
     $('addbtn').disabled = true;
-    var r = await sb.from('items').insert({text: text, added_by: name || null});
+    var r = await sb.from('items').insert({text: text});
     $('addbtn').disabled = false;
     if(r.error){ setNotice(explain(r.error), true); return; }
     $('what').value = ''; $('what').focus();
@@ -217,6 +269,7 @@ li.done .txt{color:var(--done); text-decoration:line-through}
     if(channel) return;
     channel = sb.channel('items-live')
       .on('postgres_changes', {event:'*', schema:'public', table:'items'}, function(){ load(); })
+      .on('postgres_changes', {event:'*', schema:'public', table:'profiles'}, function(){ loadProfiles().then(function(){ renderMe(); render(); }); })
       .subscribe(function(status){
         if(status === 'SUBSCRIBED') setStatus('Gesynchroniseerd. Wijzigingen van de ander verschijnen vanzelf.', true);
         else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setStatus('De live verbinding is weggevallen. Ververs de pagina als iets niet klopt.', false);
@@ -231,12 +284,48 @@ li.done .txt{color:var(--done); text-decoration:line-through}
     $('who-line').textContent = 'Ingelogd als ' + (s.user && s.user.email ? s.user.email : '');
     show('app');
     setStatus('Verbinden…', false);
+    await loadProfiles();
+    await ensureProfile();
+    renderMe();
     await load();
     subscribe();
   }
   function leave(){
-    session = null; items = []; unsubscribe(); render(); show('auth');
+    session = null; items = []; profiles = {}; unsubscribe(); render(); closeProfile(); show('auth');
   }
+
+  // Profiel: naam en kleur aanpassen
+  var pickedColor = COLORS[0];
+  function buildSwatches(){
+    var box = $('swatches'); box.replaceChildren();
+    COLORS.forEach(function(c){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'swatch';
+      b.style.background = c; b.setAttribute('aria-label', 'Kleur ' + c); b.setAttribute('aria-pressed', c === pickedColor ? 'true' : 'false');
+      b.addEventListener('click', function(){ pickedColor = c; buildSwatches(); });
+      box.appendChild(b);
+    });
+  }
+  function openProfile(){
+    var p = myProfile();
+    $('pname').value = (p && p.display_name) || '';
+    pickedColor = (p && p.color) || COLORS[0];
+    buildSwatches();
+    $('profile').hidden = false; $('mebtn').setAttribute('aria-expanded', 'true');
+    $('pname').focus();
+  }
+  function closeProfile(){ $('profile').hidden = true; $('mebtn').setAttribute('aria-expanded', 'false'); }
+  $('mebtn').addEventListener('click', function(){ if($('profile').hidden) openProfile(); else closeProfile(); });
+  $('psave').addEventListener('click', async function(){
+    var name = $('pname').value.trim();
+    if(!name){ setNotice('Vul een naam in.', true); return; }
+    $('psave').disabled = true;
+    var r = await sb.from('profiles').update({display_name: name, color: pickedColor, updated_at: new Date().toISOString()}).eq('id', session.user.id);
+    $('psave').disabled = false;
+    if(r.error){ setNotice(explain(r.error), true); return; }
+    setNotice('');
+    profiles[session.user.id] = {id: session.user.id, display_name: name, color: pickedColor};
+    renderMe(); render(); closeProfile();
+  });
 
   $('authform').addEventListener('submit', async function(ev){
     ev.preventDefault();
