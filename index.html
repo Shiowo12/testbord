@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Huishoudbord</title>
+<style>
+:root{
+  --bg:#f2f5f4; --surface:#ffffff; --fg:#17211f; --muted:#5b6b67; --line:#d5dedb;
+  --accent:#1d6f63; --accent-fg:#ffffff; --done:#8a9a96; --warn:#9a5b00; --warn-bg:#fdf0d8;
+  --err:#a3262a; --err-bg:#fbe4e4;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101716; --surface:#18221f; --fg:#e6efec; --muted:#93a6a1; --line:#2b3a36;
+    --accent:#4fc1ae; --accent-fg:#0b1412; --done:#6c7f7a; --warn:#f0c26a; --warn-bg:#3a2c10;
+    --err:#ff9b9e; --err-bg:#3a1618;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:16px; line-height:1.45;
+  padding:24px max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+}
+main{max-width:34rem; margin:0 auto; display:flex; flex-direction:column; gap:20px}
+h1{font-size:1.75rem; line-height:1.15; margin:0}
+.sub{margin:4px 0 0; color:var(--muted); font-size:.9rem}
+form{display:flex; flex-direction:column; gap:10px}
+.row{display:flex; gap:8px}
+.row > *{min-width:0}
+label.small{font-size:.8rem; color:var(--muted); letter-spacing:.02em; text-transform:uppercase}
+input[type=text], input[type=email], input[type=password]{
+  font:inherit; color:var(--fg); background:var(--surface);
+  border:1px solid var(--line); border-radius:8px; padding:12px; width:100%;
+}
+input:focus-visible, button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+button{
+  font:inherit; font-weight:600; border:0; border-radius:8px; padding:12px 16px;
+  background:var(--accent); color:var(--accent-fg); cursor:pointer; white-space:nowrap;
+}
+button[disabled]{opacity:.5; cursor:not-allowed}
+button.ghost{background:transparent; color:var(--muted); padding:8px 10px; font-weight:500}
+button.outline{background:transparent; color:var(--accent); border:1px solid var(--accent)}
+ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+li{display:flex; align-items:center; gap:12px; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:10px 8px 10px 14px}
+li input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent); flex:none}
+li .txt{flex:1; min-width:0; overflow-wrap:anywhere}
+li .by{display:block; font-size:.78rem; color:var(--muted)}
+li.done .txt{color:var(--done); text-decoration:line-through}
+.empty{color:var(--muted); border:1px dashed var(--line); border-radius:8px; padding:18px 14px}
+.status{font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:8px}
+.dot{width:9px; height:9px; border-radius:50%; background:var(--done); flex:none}
+.status.live .dot{background:var(--accent)}
+.notice{background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:10px 12px; font-size:.9rem}
+.notice.err{background:var(--err-bg); color:var(--err)}
+.top{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+
+  <section id="auth" hidden>
+    <div>
+      <h1>Huishoudbord</h1>
+      <p class="sub">Log in om de gedeelde lijst te zien.</p>
+    </div>
+    <div id="authnotice" class="notice" hidden></div>
+    <form id="authform">
+      <div>
+        <label class="small" for="email">E-mailadres</label>
+        <input type="email" id="email" autocomplete="email" required>
+      </div>
+      <div>
+        <label class="small" for="password">Wachtwoord</label>
+        <input type="password" id="password" autocomplete="current-password" minlength="8" required>
+      </div>
+      <div class="row">
+        <button type="submit" id="loginbtn">Inloggen</button>
+        <button type="button" class="outline" id="signupbtn">Account maken</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="top">
+      <div>
+        <h1>Huishoudbord</h1>
+        <p class="sub" id="who-line"></p>
+      </div>
+      <button type="button" class="ghost" id="logout">Uitloggen</button>
+    </div>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <form id="add" autocomplete="off">
+      <div>
+        <label class="small" for="name">Jouw naam</label>
+        <input type="text" id="name" placeholder="Bijvoorbeeld Sam" maxlength="30">
+      </div>
+      <div class="row">
+        <input type="text" id="what" placeholder="Wat moet er op de lijst?" maxlength="200" aria-label="Nieuw item">
+        <button type="submit" id="addbtn">Toevoegen</button>
+      </div>
+    </form>
+
+    <ul id="list" aria-live="polite"></ul>
+    <div id="empty" class="empty" hidden>Nog niets op de lijst. Voeg hierboven het eerste item toe, bijvoorbeeld "melk bestellen".</div>
+
+    <div id="status" class="status"><span class="dot"></span><span id="statustext">Verbinden…</span></div>
+    <div><button type="button" class="ghost" id="clear" hidden>Afgeronde items wissen</button></div>
+  </section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  // Deze sleutel is bedoeld om openbaar te zijn. De beveiliging zit in de databaseregels (RLS).
+  var SUPABASE_URL = 'https://esxxtqacvksaszyckksd.supabase.co';
+  var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzeHh0cWFjdmtzYXN6eWNra3NkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1ODY4MjYsImV4cCI6MjExMzE2MjgyNn0.9LubRBf05bMFvlnI3PUYZxh2m7fA9BFkjhllhq6DTtk';
+
+  var $ = function(id){ return document.getElementById(id); };
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var channel = null, items = [], session = null;
+
+  function show(which){ $('auth').hidden = which !== 'auth'; $('app').hidden = which !== 'app'; }
+  function setStatus(text, live){ $('statustext').textContent = text; $('status').classList.toggle('live', !!live); }
+  function setNotice(text, isErr){ var n=$('notice'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('err', !!isErr); }
+  function setAuthNotice(text, isErr){ var n=$('authnotice'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('err', !!isErr); }
+
+  try{ var saved = localStorage.getItem('huishoudbord-naam'); if(saved) $('name').value = saved; }catch(e){}
+  $('name').addEventListener('input', function(){ try{ localStorage.setItem('huishoudbord-naam', $('name').value.trim()); }catch(e){} });
+
+  function render(){
+    var frag = document.createDocumentFragment();
+    items.forEach(function(it){
+      var li = document.createElement('li'); if(it.done) li.className = 'done';
+      var cb = document.createElement('input'); cb.type='checkbox'; cb.checked = !!it.done;
+      cb.setAttribute('aria-label', 'Afvinken: ' + it.text);
+      cb.addEventListener('change', function(){ toggle(it, cb.checked); });
+      var box = document.createElement('div'); box.className = 'txt';
+      box.appendChild(document.createTextNode(it.text));
+      if(it.added_by){ var by=document.createElement('span'); by.className='by'; by.textContent='Toegevoegd door ' + it.added_by; box.appendChild(by); }
+      var del = document.createElement('button'); del.type='button'; del.className='ghost'; del.textContent='Wis';
+      del.setAttribute('aria-label', 'Wis: ' + it.text);
+      del.addEventListener('click', function(){ remove(it); });
+      li.appendChild(cb); li.appendChild(box); li.appendChild(del); frag.appendChild(li);
+    });
+    $('list').replaceChildren(frag);
+    $('empty').hidden = items.length > 0;
+    $('clear').hidden = !items.some(function(i){ return i.done; });
+  }
+
+  function explain(error){
+    if(!error) return '';
+    if(error.code === '42501' || /row-level security/i.test(error.message || '')){
+      return 'Dit account staat nog niet op de lijst met toegestane gebruikers. Vraag degene die het bord beheert om je toe te voegen.';
+    }
+    return 'Er ging iets mis: ' + (error.message || 'onbekende fout') + '. Probeer het opnieuw.';
+  }
+
+  async function load(){
+    var res = await sb.from('items').select('id,text,done,added_by,created_at').order('created_at', {ascending:false});
+    if(res.error){ setStatus('Laden lukte niet.', false); setNotice(explain(res.error), true); return; }
+    items = res.data || [];
+    setNotice('');
+    render();
+  }
+
+  async function toggle(it, val){
+    var r = await sb.from('items').update({done: val}).eq('id', it.id);
+    if(r.error){ setNotice(explain(r.error), true); load(); }
+  }
+  async function remove(it){
+    var r = await sb.from('items').delete().eq('id', it.id);
+    if(r.error){ setNotice(explain(r.error), true); }
+  }
+
+  $('add').addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    var text = $('what').value.trim(); if(!text) return;
+    var name = $('name').value.trim();
+    $('addbtn').disabled = true;
+    var r = await sb.from('items').insert({text: text, added_by: name || null});
+    $('addbtn').disabled = false;
+    if(r.error){ setNotice(explain(r.error), true); return; }
+    $('what').value = ''; $('what').focus();
+    setNotice('');
+  });
+
+  $('clear').addEventListener('click', async function(){
+    var ids = items.filter(function(i){ return i.done; }).map(function(i){ return i.id; });
+    if(!ids.length) return;
+    var r = await sb.from('items').delete().in('id', ids);
+    if(r.error) setNotice(explain(r.error), true);
+  });
+
+  function subscribe(){
+    if(channel) return;
+    channel = sb.channel('items-live')
+      .on('postgres_changes', {event:'*', schema:'public', table:'items'}, function(){ load(); })
+      .subscribe(function(status){
+        if(status === 'SUBSCRIBED') setStatus('Gesynchroniseerd. Wijzigingen van de ander verschijnen vanzelf.', true);
+        else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setStatus('De live verbinding is weggevallen. Ververs de pagina als iets niet klopt.', false);
+      });
+  }
+  function unsubscribe(){ if(channel){ sb.removeChannel(channel); channel = null; } }
+
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && session) load(); });
+
+  async function enter(s){
+    session = s;
+    $('who-line').textContent = 'Ingelogd als ' + (s.user && s.user.email ? s.user.email : '');
+    show('app');
+    setStatus('Verbinden…', false);
+    await load();
+    subscribe();
+  }
+  function leave(){
+    session = null; items = []; unsubscribe(); render(); show('auth');
+  }
+
+  $('authform').addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    setAuthNotice('');
+    $('loginbtn').disabled = true;
+    var r = await sb.auth.signInWithPassword({email: $('email').value.trim(), password: $('password').value});
+    $('loginbtn').disabled = false;
+    if(r.error){ setAuthNotice('Inloggen lukte niet: ' + r.error.message, true); }
+  });
+
+  $('signupbtn').addEventListener('click', async function(){
+    setAuthNotice('');
+    var email = $('email').value.trim(), password = $('password').value;
+    if(!email || password.length < 8){ setAuthNotice('Vul een e-mailadres in en kies een wachtwoord van minstens 8 tekens.', true); return; }
+    $('signupbtn').disabled = true;
+    var r = await sb.auth.signUp({email: email, password: password});
+    $('signupbtn').disabled = false;
+    if(r.error){ setAuthNotice('Account maken lukte niet: ' + r.error.message, true); return; }
+    if(!r.data.session){ setAuthNotice('Account gemaakt. Open de bevestigingsmail en klik op de link. Kom daarna terug en log in.', false); }
+  });
+
+  $('logout').addEventListener('click', async function(){ await sb.auth.signOut(); });
+
+  sb.auth.onAuthStateChange(function(event, s){
+    if(s && s.user){ if(!session || session.user.id !== s.user.id) enter(s); else session = s; }
+    else leave();
+  });
+
+  sb.auth.getSession().then(function(r){
+    if(r.data && r.data.session){ enter(r.data.session); } else { show('auth'); }
+  });
+})();
+</script>
+</body>
+</html>
