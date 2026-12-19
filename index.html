@@ -99,7 +99,7 @@ li.done .txt{color:var(--done); text-decoration:line-through}
 [hidden]{display:none!important}
 
 /* Profiel */
-.avatar{width:36px; height:36px; border-radius:50%; display:grid; place-content:center; flex:none; background:var(--accent); color:#fff; font-weight:700; font-size:.95rem; line-height:1}
+.avatar{width:36px; height:36px; border-radius:50%; display:grid; place-content:center; flex:none; background:var(--accent); color:#fff; font-weight:700; font-size:.95rem; line-height:1; background-size:cover; background-position:center}
 .avatar.sm{width:18px; height:18px; font-size:.65rem}
 button.me{display:flex; align-items:center; gap:10px; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:0 16px 0 4px; min-height:44px; font-weight:600; max-width:60%}
 button.me span.nm{overflow:hidden; text-overflow:ellipsis}
@@ -173,6 +173,12 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
       <div>
         <label class="small" for="pname">Jouw naam</label>
         <input type="text" id="pname" maxlength="30" autocomplete="nickname">
+      </div>
+      <div class="row" style="align-items:center">
+        <span class="avatar" id="pavatar" style="width:56px;height:56px;font-size:1.3rem" aria-hidden="true">?</span>
+        <button type="button" class="outline" id="pfoto">Foto kiezen</button>
+        <button type="button" class="ghost" id="pfotodel">Foto weghalen</button>
+        <input type="file" id="pfile" accept="image/*" hidden>
       </div>
       <div>
         <span class="lbl">Kleur</span>
@@ -282,14 +288,21 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
   /* ---------- Profiel ---------- */
   function initial(name){ var t = (name || '').trim(); return t ? t.charAt(0).toUpperCase() : '?'; }
-  function makeAvatar(name, color, small){
+  // Foto's zijn kleine JPEG's als tekst. Alleen dat formaat wordt getoond.
+  var OKIMG = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  function paint(a, name, color, img){
+    a.style.backgroundColor = color || '#5b6b67';
+    if(img && OKIMG.test(img)){ a.style.backgroundImage = 'url("' + img + '")'; a.textContent = ''; }
+    else { a.style.backgroundImage = 'none'; a.textContent = initial(name); }
+  }
+  function makeAvatar(name, color, small, img){
     var a = document.createElement('span'); a.className = 'avatar' + (small ? ' sm' : '');
-    a.textContent = initial(name); a.style.background = color || '#5b6b67'; a.setAttribute('aria-hidden', 'true');
+    paint(a, name, color, img); a.setAttribute('aria-hidden', 'true');
     return a;
   }
   function myProfile(){ return session && session.user ? profiles[session.user.id] : null; }
   async function loadProfiles(){
-    var r = await sb.from('profiles').select('id,display_name,color');
+    var r = await sb.from('profiles').select('id,display_name,color,avatar');
     if(r.error) return;
     var map = {}; (r.data || []).forEach(function(p){ map[p.id] = p; });
     profiles = map;
@@ -305,16 +318,38 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   }
   function renderMe(){
     var p = myProfile();
-    var av = $('meavatar'); av.textContent = initial(p && p.display_name); av.style.background = (p && p.color) || '#5b6b67';
+    paint($('meavatar'), p && p.display_name, p && p.color, p && p.avatar);
     $('mename').textContent = (p && p.display_name) || 'Profiel';
   }
-  var pickedColor = COLORS[0];
+  var pickedColor = COLORS[0], pickedImg = null;
+  function paintPreview(){ var p = myProfile(); paint($('pavatar'), $('pname').value || (p && p.display_name), pickedColor, pickedImg); }
+  // Foto uitsnijden tot een vierkant van 128 bij 128 pixels
+  function resize(file){
+    return new Promise(function(res, rej){
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function(){
+        var s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 128;
+        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
+        URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = function(){ URL.revokeObjectURL(u); rej(); };
+      img.src = u;
+    });
+  }
+  $('pfoto').addEventListener('click', function(){ $('pfile').click(); });
+  $('pfile').addEventListener('change', async function(){
+    var f = this.files && this.files[0]; this.value = ''; if(!f) return;
+    try{ pickedImg = await resize(f); paintPreview(); }
+    catch(e){ setNotice('Die foto kon niet worden gelezen. Kies een JPEG- of PNG-foto.', true); }
+  });
+  $('pfotodel').addEventListener('click', function(){ pickedImg = null; paintPreview(); });
+  $('pname').addEventListener('input', paintPreview);
   function buildSwatches(){
     var box = $('swatches'); box.replaceChildren();
     COLORS.forEach(function(c){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'swatch';
       b.style.background = c; b.setAttribute('aria-label', 'Kleur ' + c); b.setAttribute('aria-pressed', c === pickedColor ? 'true' : 'false');
-      b.addEventListener('click', function(){ pickedColor = c; buildSwatches(); });
+      b.addEventListener('click', function(){ pickedColor = c; buildSwatches(); paintPreview(); });
       box.appendChild(b);
     });
   }
@@ -322,7 +357,8 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     var p = myProfile();
     $('pname').value = (p && p.display_name) || '';
     pickedColor = (p && p.color) || COLORS[0];
-    buildSwatches();
+    pickedImg = (p && p.avatar) || null;
+    buildSwatches(); paintPreview();
     $('profile').hidden = false; $('mebtn').setAttribute('aria-expanded', 'true');
     $('pname').focus();
   }
@@ -332,11 +368,11 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     var name = $('pname').value.trim();
     if(!name){ setNotice('Vul een naam in.', true); return; }
     $('psave').disabled = true;
-    var r = await sb.from('profiles').update({display_name: name, color: pickedColor, updated_at: new Date().toISOString()}).eq('id', session.user.id);
+    var r = await sb.from('profiles').update({display_name: name, color: pickedColor, avatar: pickedImg, updated_at: new Date().toISOString()}).eq('id', session.user.id);
     $('psave').disabled = false;
     if(r.error){ setNotice(explain(r.error), true); return; }
     setNotice('');
-    profiles[session.user.id] = {id: session.user.id, display_name: name, color: pickedColor};
+    profiles[session.user.id] = {id: session.user.id, display_name: name, color: pickedColor, avatar: pickedImg};
     renderMe(); render(); closeProfile();
   });
 
@@ -387,7 +423,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     var ownerName = owner ? owner.display_name : (it.added_by || '');
     if(ownerName){
       var by = document.createElement('span'); by.className = 'by';
-      by.appendChild(makeAvatar(ownerName, owner ? owner.color : null, true));
+      by.appendChild(makeAvatar(ownerName, owner ? owner.color : null, true, owner ? owner.avatar : null));
       by.appendChild(document.createTextNode(ownerName));
       box.appendChild(by);
     }
