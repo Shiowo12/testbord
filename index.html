@@ -134,6 +134,10 @@ button.day i{position:absolute; bottom:5px; left:50%; width:5px; height:5px; mar
 button.day.sel i{background:var(--accent-fg)}
 a.rlink{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--accent); border-radius:10px; color:var(--accent); font-weight:600; text-decoration:none; align-self:flex-start; max-width:100%}
 a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+button.chip{min-height:40px; padding:0 14px; background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; font-weight:500}
+button.chip[aria-pressed="true"]{background:var(--accent); color:var(--accent-fg); border-color:var(--accent); font-weight:600}
+button.ghead{width:100%; justify-content:flex-start; text-align:left; display:flex; align-items:center; background:transparent; color:var(--muted); min-height:44px; padding:0 4px; font-size:.82rem; letter-spacing:.05em; text-transform:uppercase; font-weight:600; margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -208,16 +212,16 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
         </div>
         <div>
           <span class="lbl">Winkel</span>
-          <div class="seg" role="group" aria-label="Winkel kiezen">
-            <button type="button" id="shop-ah" aria-pressed="true">Albert Heijn</button>
-            <button type="button" id="shop-toko" aria-pressed="false">Toko</button>
-          </div>
+          <div class="chips" id="shopchips" role="group" aria-label="Winkel kiezen"></div>
         </div>
       </form>
 
+      <div class="chips" id="filterchips" role="group" aria-label="Filter op winkel" hidden></div>
       <div id="lists" aria-live="polite"></div>
       <div id="empty" class="empty" hidden>Nog niets op de lijst. Voeg hierboven het eerste item toe, bijvoorbeeld "melk bestellen".</div>
 
+      <button type="button" class="ghost" id="shopmanage" style="align-self:flex-start">Winkels beheren</button>
+      <div id="shoppanel" class="card" hidden></div>
       <div class="foot">
         <button type="button" class="ghost" id="clear" hidden>Afgeronde items wissen</button>
       </div>
@@ -272,8 +276,9 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var channel = null, items = [], session = null, profiles = {}, recipes = [];
   var COLORS = ['#1d6f63','#2f6fdb','#7a4fd1','#c23a7a','#c4601a','#5b6b67'];
-  var SHOPS = {ah: 'Albert Heijn', toko: 'Toko'};
-  var shopSel = 'ah', tab = 'list', openId = null, draft = null, pick = {}, armedDelete = null, armedTimer = null, noticeTimer = null;
+  function shopName(id){ for(var i = 0; i < shops.length; i++) if(shops[i].id === id) return shops[i].name; return 'Overig'; }
+  function defaultShop(){ return shops.length ? shops[0].id : null; }
+  var shops = [], shopSel = null, filter = 'all', collapsed = {}, tab = 'list', openId = null, draft = null, pick = {}, armedDelete = null, armedTimer = null, noticeTimer = null;
 
   function show(which){ $('auth').hidden = which !== 'auth'; $('app').hidden = which !== 'app'; }
   function setStatus(text, live){ $('statustext').textContent = text; $('status').classList.toggle('live', !!live); }
@@ -404,13 +409,53 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   $('tab-recipes').addEventListener('click', function(){ location.hash = NAMES.recipes; });
 
   /* ---------- Boodschappenlijst ---------- */
-  function setShop(s){
-    shopSel = s;
-    $('shop-ah').setAttribute('aria-pressed', s === 'ah' ? 'true' : 'false');
-    $('shop-toko').setAttribute('aria-pressed', s === 'toko' ? 'true' : 'false');
+  function mk(t, c, x){ var e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; }
+  function chip(label, pressed, fn){ var b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', pressed ? 'true' : 'false'); b.onclick = fn; return b; }
+  function shopErr(e){ return e && e.code === '23505' ? 'Die winkel bestaat al.' : explain(e); }
+  function renderShopChips(){
+    var box = $('shopchips'); box.replaceChildren();
+    shops.forEach(function(s){ box.appendChild(chip(s.name, s.id === shopSel, function(){ shopSel = s.id; renderShopChips(); })); });
+    box.appendChild(chip('+ Nieuwe winkel', false, function(){ $('shoppanel').hidden = false; $('newshop').focus(); }));
   }
-  $('shop-ah').addEventListener('click', function(){ setShop('ah'); });
-  $('shop-toko').addEventListener('click', function(){ setShop('toko'); });
+  var shopArm = null, shopArmT;
+  function renderShopPanel(){
+    var p = $('shoppanel'); p.replaceChildren(); p.appendChild(mk('h2', '', 'Winkels'));
+    shops.forEach(function(s){
+      var row = mk('div', 'drow'), inp = document.createElement('input'); inp.type = 'text'; inp.value = s.name; inp.maxLength = 40; inp.setAttribute('aria-label', 'Naam van de winkel');
+      inp.onchange = async function(){
+        var n = inp.value.trim(); if(!n){ inp.value = s.name; return; }
+        var r = await sb.from('shops').update({name: n}).eq('id', s.id);
+        if(r.error){ setNotice(shopErr(r.error), true); inp.value = s.name; }
+      };
+      var del = mk('button', 'ghost', shopArm === s.id ? 'Zeker? Tik nogmaals' : 'Verwijder'); del.type = 'button';
+      del.onclick = async function(){
+        if(shopArm !== s.id){ shopArm = s.id; clearTimeout(shopArmT); shopArmT = setTimeout(function(){ shopArm = null; renderShopPanel(); }, 4000); renderShopPanel(); return; }
+        shopArm = null;
+        var r = await sb.from('shops').delete().eq('id', s.id);
+        if(r.error) setNotice(explain(r.error), true); else setNotice('Winkel verwijderd. De items blijven staan onder Overig.', 'ok');
+      };
+      row.appendChild(inp); row.appendChild(del); p.appendChild(row);
+    });
+    var add = mk('div', 'drow'), ni = document.createElement('input'); ni.type = 'text'; ni.id = 'newshop'; ni.maxLength = 40; ni.placeholder = 'Nieuwe winkel, bijvoorbeeld Lidl'; ni.setAttribute('aria-label', 'Nieuwe winkel');
+    var ab = mk('button', '', 'Toevoegen'); ab.type = 'button';
+    ab.onclick = async function(){
+      var n = ni.value.trim(); if(!n) return;
+      var r = await sb.from('shops').insert({name: n, position: shops.length});
+      if(r.error){ setNotice(shopErr(r.error), true); return; }
+      ni.value = ''; setNotice('');
+    };
+    add.appendChild(ni); add.appendChild(ab); p.appendChild(add);
+    var close = mk('button', 'ghost', 'Sluiten'); close.type = 'button'; close.style.alignSelf = 'flex-start'; close.onclick = function(){ p.hidden = true; }; p.appendChild(close);
+  }
+  $('shopmanage').onclick = function(){ $('shoppanel').hidden = !$('shoppanel').hidden; };
+  async function loadShops(){
+    var r = await sb.from('shops').select('id,name,position').order('position').order('name');
+    if(r.error) return;
+    shops = r.data || [];
+    if(!shops.some(function(s){ return s.id === shopSel; })) shopSel = defaultShop();
+    renderShopChips(); renderShopPanel();
+  }
+  function groupsList(){ return shops.map(function(s){ return {key: s.id, name: s.name}; }).concat([{key: 'none', name: 'Overig'}]); }
 
   function itemRow(it){
     var li = document.createElement('li'); if(it.done) li.className = 'done';
@@ -434,16 +479,27 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     return li;
   }
 
+  function renderFilters(){
+    var box = $('filterchips'); box.replaceChildren();
+    var present = groupsList().filter(function(g){ return items.some(function(i){ return (i.shop || 'none') === g.key; }); });
+    if(filter !== 'all' && !present.some(function(g){ return g.key === filter; })) filter = 'all';
+    box.hidden = present.length < 2; if(present.length < 2) return;
+    box.appendChild(chip('Alles', filter === 'all', function(){ filter = 'all'; renderItems(); }));
+    present.forEach(function(g){ box.appendChild(chip(g.name, filter === g.key, function(){ filter = g.key; renderItems(); })); });
+  }
   function renderItems(){
-    var box = $('lists'); box.replaceChildren();
-    ['ah', 'toko'].forEach(function(shop){
-      var list = items.filter(function(i){ return (i.shop || 'ah') === shop; });
+    var box = $('lists'); box.replaceChildren(); renderFilters();
+    groupsList().forEach(function(g){
+      if(filter !== 'all' && filter !== g.key) return;
+      var list = items.filter(function(i){ return (i.shop || 'none') === g.key; });
       if(!list.length) return;
-      var sec = document.createElement('div'); sec.className = 'group';
-      var h = document.createElement('h2'); h.textContent = SHOPS[shop] + ' (' + list.length + ')'; sec.appendChild(h);
-      var ul = document.createElement('ul');
-      list.forEach(function(it){ ul.appendChild(itemRow(it)); });
-      sec.appendChild(ul); box.appendChild(sec);
+      var open = !collapsed[g.key], todo = list.filter(function(i){ return !i.done; }).length;
+      var sec = mk('div', 'group'), h = mk('button', 'ghead', (open ? '\u25BE ' : '\u25B8 ') + g.name + ' (' + todo + (todo !== list.length ? ' van ' + list.length : '') + ')');
+      h.type = 'button'; h.setAttribute('aria-expanded', open ? 'true' : 'false');
+      h.onclick = function(){ collapsed[g.key] = open; renderItems(); };
+      sec.appendChild(h);
+      if(open){ var ul = document.createElement('ul'); list.forEach(function(it){ ul.appendChild(itemRow(it)); }); sec.appendChild(ul); }
+      box.appendChild(sec);
     });
     $('empty').hidden = items.length > 0;
     $('clear').hidden = !items.some(function(i){ return i.done; });
@@ -489,7 +545,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   function norm(t){ return (t || '').trim().toLowerCase(); }
   function onList(text, shop){
     var t = norm(text);
-    return items.some(function(i){ return !i.done && (i.shop || 'ah') === shop && norm(i.text) === t; });
+    return items.some(function(i){ return !i.done && (i.shop || null) === (shop || null) && norm(i.text) === t; });
   }
   function sortedIngredients(r){
     return (r.recipe_ingredients || []).slice().sort(function(a, b){ return (a.position || 0) - (b.position || 0); });
@@ -560,7 +616,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
           cb.addEventListener('change', function(){ pick[ing.id] = cb.checked; updateAddButton(r, btn); });
           var lab = document.createElement('label'); lab.setAttribute('for', cb.id); lab.appendChild(document.createTextNode(ing.text));
           if(already){ var al = document.createElement('span'); al.className = 'already'; al.textContent = 'Staat al op de lijst'; lab.appendChild(al); }
-          var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = SHOPS[ing.shop] || '';
+          var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = shopName(ing.shop);
           row.appendChild(cb); row.appendChild(lab); row.appendChild(tag);
           body.appendChild(row);
         });
@@ -593,7 +649,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     var sel = selectedIngredients(r);
     if(!sel.length) return;
     btn.disabled = true;
-    var rows = sel.map(function(ing){ return {text: ing.text, shop: ing.shop || 'ah'}; });
+    var rows = sel.map(function(ing){ return {text: ing.text, shop: ing.shop || null}; });
     var res = await sb.from('items').insert(rows);
     if(res.error){ setNotice(explain(res.error), true); updateAddButton(r, btn); return; }
     sel.forEach(function(ing){ delete pick[ing.id]; });
@@ -636,8 +692,8 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
       inp.setAttribute('aria-label', 'Ingrediënt ' + (idx + 1));
       inp.addEventListener('input', function(){ row.text = inp.value; });
       var sel = document.createElement('select'); sel.setAttribute('aria-label', 'Winkel voor ' + (row.text || 'ingrediënt'));
-      Object.keys(SHOPS).forEach(function(k){
-        var o = document.createElement('option'); o.value = k; o.textContent = SHOPS[k]; if(row.shop === k) o.selected = true; sel.appendChild(o);
+      shops.forEach(function(sh){
+        var o = document.createElement('option'); o.value = sh.id; o.textContent = sh.name; if(row.shop === sh.id) o.selected = true; sel.appendChild(o);
       });
       sel.addEventListener('change', function(){ row.shop = sel.value; });
       var x = document.createElement('button'); x.type = 'button'; x.className = 'ghost'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Verwijder ' + (row.text || 'ingrediënt'));
@@ -651,7 +707,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     var lines = parseLines($('rpaste').value);
     if(!lines.length){ setNotice('Plak eerst de ingrediënten, één per regel.', true); return; }
     setNotice('');
-    draft = lines.map(function(l){ return {text: l, shop: 'ah'}; });
+    draft = lines.map(function(l){ return {text: l, shop: defaultShop()}; });
     $('rpaste').hidden = true; $('rsplit').hidden = true;
     renderDraft();
   });
@@ -664,7 +720,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     if(link.error){ setNotice('Die link werkt niet. Plak het hele adres, bijvoorbeeld https://youtu.be/...', true); $('rurl').focus(); return; }
     var rows = draft
       ? draft.map(function(d){ return {text: (d.text || '').trim().slice(0, 200), shop: d.shop}; }).filter(function(d){ return d.text; })
-      : parseLines($('rpaste').value).map(function(l){ return {text: l, shop: 'ah'}; });
+      : parseLines($('rpaste').value).map(function(l){ return {text: l, shop: defaultShop()}; });
     if(!rows.length){ setNotice('Voeg minstens één ingrediënt toe.', true); return; }
     $('rsave').disabled = true;
     var rec = await sb.from('recipes').insert({name: name, url: link.url}).select('id').single();
@@ -688,6 +744,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
       .on('postgres_changes', {event:'*', schema:'public', table:'items'}, function(){ load(); })
       .on('postgres_changes', {event:'*', schema:'public', table:'recipes'}, reloadRecipes)
       .on('postgres_changes', {event:'*', schema:'public', table:'recipe_ingredients'}, reloadRecipes)
+      .on('postgres_changes', {event:'*', schema:'public', table:'shops'}, function(){ loadShops().then(function(){ load(); loadRecipes(); }); })
       .on('postgres_changes', {event:'*', schema:'public', table:'events'}, function(){ window.Agenda.reload(); })
       .on('postgres_changes', {event:'*', schema:'public', table:'profiles'}, function(){ loadProfiles().then(function(){ renderMe(); render(); }); })
       .subscribe(function(status){
@@ -707,6 +764,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     await loadProfiles();
     await ensureProfile();
     renderMe();
+    await loadShops();
     await load();
     await loadRecipes();
     window.Agenda.start({sb: sb, notice: setNotice, explain: explain, base: SUPABASE_URL + '/functions/v1/calendar'});
