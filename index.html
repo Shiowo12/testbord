@@ -55,7 +55,7 @@ button.danger{background:var(--err-bg); color:var(--err)}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:14px}
 
 /* Tabs */
-.tabs{display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:5px}
+.tabs{display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:5px}
 .tabs button{background:transparent; color:var(--muted); min-height:44px; padding:0 10px}
 .tabs button[aria-selected="true"]{background:var(--accent); color:var(--accent-fg)}
 
@@ -113,6 +113,16 @@ button.rhead .rc{color:var(--muted); font-weight:500; font-size:.85rem; flex:non
 .drow{display:flex; gap:8px; align-items:center}
 .drow input{flex:1; min-width:0}
 .hint{font-size:.85rem; color:var(--muted); margin:0}
+input[type=date], input[type=time]{font:inherit; color:var(--fg); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:0 14px; min-height:48px; width:100%}
+.agnav{display:flex; align-items:center; justify-content:space-between}
+.agnav strong{text-transform:capitalize}
+.cal{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center}
+.cal .dn{font-size:.75rem; color:var(--muted); text-transform:uppercase}
+button.day{position:relative; min-height:44px; padding:0; background:transparent; color:var(--fg); border-radius:10px; font-weight:500}
+button.day.today{border:1px solid var(--accent)}
+button.day.sel{background:var(--accent); color:var(--accent-fg)}
+button.day i{position:absolute; bottom:5px; left:50%; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:var(--accent)}
+button.day.sel i{background:var(--accent-fg)}
 a.rlink{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--accent); border-radius:10px; color:var(--accent); font-weight:600; text-decoration:none; align-self:flex-start; max-width:100%}
 a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 </style>
@@ -171,6 +181,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     <div class="tabs" role="tablist" aria-label="Onderdelen">
       <button type="button" role="tab" id="tab-list" aria-selected="true" aria-controls="view-list">Boodschappen</button>
       <button type="button" role="tab" id="tab-recipes" aria-selected="false" aria-controls="view-recipes">Recepten</button>
+      <button type="button" role="tab" id="tab-agenda" aria-selected="false" aria-controls="view-agenda">Agenda</button>
     </div>
 
     <!-- Boodschappen -->
@@ -227,12 +238,15 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
       <div id="rempty" class="empty" hidden>Nog geen recepten. Kies "Nieuw recept" om je eerste toe te voegen.</div>
     </div>
 
+    <div id="view-agenda" class="view" role="tabpanel" aria-labelledby="tab-agenda" hidden></div>
+
     <div id="status" class="status"><span class="dot"></span><span id="statustext">Verbinden…</span></div>
   </section>
 
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="agenda.js?v=1"></script>
 <script>
 (function(){
   // Deze sleutel is bedoeld om openbaar te zijn. De beveiliging zit in de databaseregels (RLS).
@@ -332,7 +346,10 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     $('tab-recipes').setAttribute('aria-selected', name === 'recipes' ? 'true' : 'false');
     $('view-list').hidden = name !== 'list';
     $('view-recipes').hidden = name !== 'recipes';
+    $('tab-agenda').setAttribute('aria-selected', name === 'agenda' ? 'true' : 'false');
+    $('view-agenda').hidden = name !== 'agenda';
   }
+  $('tab-agenda').addEventListener('click', function(){ setTab('agenda'); });
   $('tab-list').addEventListener('click', function(){ setTab('list'); });
   $('tab-recipes').addEventListener('click', function(){ setTab('recipes'); });
 
@@ -621,6 +638,7 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
       .on('postgres_changes', {event:'*', schema:'public', table:'items'}, function(){ load(); })
       .on('postgres_changes', {event:'*', schema:'public', table:'recipes'}, reloadRecipes)
       .on('postgres_changes', {event:'*', schema:'public', table:'recipe_ingredients'}, reloadRecipes)
+      .on('postgres_changes', {event:'*', schema:'public', table:'events'}, function(){ window.Agenda.reload(); })
       .on('postgres_changes', {event:'*', schema:'public', table:'profiles'}, function(){ loadProfiles().then(function(){ renderMe(); render(); }); })
       .subscribe(function(status){
         if(status === 'SUBSCRIBED') setStatus('Gesynchroniseerd. Wijzigingen van de ander verschijnen vanzelf.', true);
@@ -641,11 +659,12 @@ a.rlink span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
     renderMe();
     await load();
     await loadRecipes();
+    window.Agenda.start({sb: sb, notice: setNotice, explain: explain, base: SUPABASE_URL + '/functions/v1/calendar'});
     subscribe();
   }
   function leave(){
     session = null; items = []; recipes = []; profiles = {}; pick = {}; openId = null;
-    unsubscribe(); render(); closeProfile(); closeRecipeForm(); setTab('list'); show('auth');
+    window.Agenda.stop(); unsubscribe(); render(); closeProfile(); closeRecipeForm(); setTab('list'); show('auth');
   }
 
   /* ---------- Inloggen ---------- */
